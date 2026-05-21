@@ -1,0 +1,1705 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Mean Flows for One-step Generative Modeling 汇报 Slides</title>
+  <script>
+    window.MathJax = {
+      tex: { inlineMath: [["\\(", "\\)"], ["$", "$"]], displayMath: [["\\[", "\\]"]] },
+      svg: { fontCache: "global" }
+    };
+  </script>
+  <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+  <style>
+    :root {
+      --paper: #f7f5ee;
+      --ink: #1c2430;
+      --muted: #617083;
+      --line: #d9d3c5;
+      --teal: #0b7a75;
+      --red: #b73535;
+      --amber: #b87918;
+      --blue: #2d5aa7;
+      --green: #2e7d4f;
+      --panel: #ffffff;
+      --soft: #ece7dc;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; }
+    body {
+      background: #2b3038;
+      color: var(--ink);
+      font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", "Segoe UI", Arial, sans-serif;
+      overflow: hidden;
+    }
+
+    .deck {
+      width: 100vw;
+      height: 100vh;
+      display: grid;
+      place-items: center;
+    }
+
+    .slide {
+      width: min(100vw, 177.7778vh);
+      height: min(56.25vw, 100vh);
+      aspect-ratio: 16 / 9;
+      background: var(--paper);
+      position: absolute;
+      overflow: hidden;
+      padding: 52px 68px;
+      display: none;
+      box-shadow: 0 28px 80px rgba(0,0,0,.35);
+    }
+
+    .slide.active { display: block; }
+
+    .slide::after {
+      content: attr(data-number) " / 33";
+      position: absolute;
+      right: 42px;
+      bottom: 28px;
+      color: #8b8172;
+      font-size: 18px;
+      letter-spacing: 0;
+    }
+
+    .eyebrow {
+      color: var(--teal);
+      font-size: 19px;
+      font-weight: 800;
+      margin-bottom: 12px;
+      letter-spacing: 0;
+    }
+
+    h1, h2, h3, p { margin: 0; }
+    h1 {
+      font-size: 62px;
+      line-height: 1.08;
+      letter-spacing: 0;
+      max-width: 980px;
+    }
+    h2 {
+      font-size: 42px;
+      line-height: 1.12;
+      letter-spacing: 0;
+      margin-bottom: 24px;
+    }
+    h3 {
+      font-size: 25px;
+      line-height: 1.25;
+      margin-bottom: 10px;
+    }
+    p, li {
+      font-size: 24px;
+      line-height: 1.48;
+    }
+    .small { font-size: 18px; color: var(--muted); line-height: 1.45; }
+    .caption { font-size: 17px; color: var(--muted); margin-top: 10px; line-height: 1.35; }
+    .lead { font-size: 30px; line-height: 1.45; color: #2b3442; max-width: 980px; }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 28px;
+      align-items: stretch;
+    }
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 22px;
+    }
+    .wide-grid {
+      display: grid;
+      grid-template-columns: 1.08fr .92fr;
+      gap: 30px;
+      align-items: center;
+    }
+
+    .panel {
+      background: rgba(255,255,255,.78);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 24px 26px;
+    }
+
+    .panel.tight { padding: 18px 20px; }
+
+    .quote {
+      border-left: 8px solid var(--teal);
+      padding-left: 24px;
+      font-size: 31px;
+      line-height: 1.42;
+      color: #21303d;
+      max-width: 1040px;
+    }
+
+    .bullets {
+      margin: 0;
+      padding-left: 1.1em;
+    }
+    .bullets li { margin: 12px 0; }
+    .bullets.compact li { margin: 7px 0; font-size: 21px; }
+
+    .tag-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 24px;
+    }
+    .tag {
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 8px 14px;
+      background: #fffaf0;
+      color: #4b4033;
+      font-weight: 700;
+      font-size: 17px;
+    }
+
+    .stat-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+      margin-top: 34px;
+    }
+    .stat {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 22px 18px;
+      min-height: 138px;
+    }
+    .stat b {
+      display: block;
+      font-size: 42px;
+      line-height: 1;
+      color: var(--red);
+      margin-bottom: 12px;
+    }
+    .stat span {
+      font-size: 17px;
+      line-height: 1.35;
+      color: var(--muted);
+    }
+
+    .formula {
+      background: #fffdf7;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 20px 26px;
+      margin: 18px 0;
+      font-size: 24px;
+    }
+
+    .formula.major {
+      border-left: 8px solid var(--red);
+      font-size: 26px;
+    }
+
+    .image-frame {
+      background: white;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 12px;
+      display: grid;
+      place-items: center;
+      min-height: 120px;
+    }
+    .image-frame img {
+      max-width: 100%;
+      max-height: 100%;
+      display: block;
+    }
+
+    .sample-strip {
+      position: absolute;
+      right: 0;
+      top: 0;
+      width: 45%;
+      height: 100%;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      grid-auto-rows: 1fr;
+      gap: 0;
+      opacity: .96;
+    }
+    .sample-strip img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .title-shade {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(90deg, var(--paper) 0%, var(--paper) 48%, rgba(247,245,238,.75) 62%, rgba(247,245,238,0) 100%);
+      pointer-events: none;
+    }
+    .title-content {
+      position: relative;
+      z-index: 2;
+      width: 62%;
+      padding-top: 48px;
+    }
+
+    .timeline {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 18px;
+      margin-top: 34px;
+    }
+    .step {
+      position: relative;
+      padding: 22px 18px 24px;
+      background: white;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      min-height: 190px;
+    }
+    .step .num {
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      color: white;
+      background: var(--teal);
+      font-weight: 800;
+      margin-bottom: 14px;
+    }
+    .step p { font-size: 20px; line-height: 1.42; color: #344252; }
+
+    table {
+      border-collapse: collapse;
+      width: 100%;
+      background: white;
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      font-size: 18px;
+    }
+    th, td {
+      padding: 11px 12px;
+      text-align: left;
+      border-bottom: 1px solid #e6dfd1;
+      vertical-align: middle;
+    }
+    th {
+      background: #efe8dc;
+      color: #3d4754;
+      font-weight: 800;
+    }
+    tr:last-child td { border-bottom: 0; }
+    .best { color: var(--red); font-weight: 900; }
+    .ok { color: var(--green); font-weight: 800; }
+    .bad { color: #8b2525; font-weight: 800; }
+
+    .compare {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 18px;
+      margin-top: 18px;
+    }
+    .compare .panel { min-height: 310px; }
+    .label {
+      display: inline-block;
+      font-size: 17px;
+      font-weight: 800;
+      color: white;
+      background: var(--blue);
+      border-radius: 6px;
+      padding: 5px 9px;
+      margin-bottom: 12px;
+    }
+    .label.red { background: var(--red); }
+    .label.teal { background: var(--teal); }
+    .label.amber { background: var(--amber); }
+
+    .pipeline {
+      display: grid;
+      grid-template-columns: 1.15fr .85fr;
+      gap: 24px;
+      align-items: stretch;
+      margin-top: 18px;
+    }
+    .pipeline-card {
+      background: rgba(255,255,255,.82);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 18px 20px;
+    }
+    .pipeline-card.train { border-top: 8px solid var(--teal); }
+    .pipeline-card.sample { border-top: 8px solid var(--red); }
+    .pipeline-list {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 9px;
+      margin-top: 12px;
+    }
+    .flow-item {
+      display: grid;
+      grid-template-columns: 38px 1fr;
+      gap: 12px;
+      align-items: center;
+      background: #fffdf7;
+      border: 1px solid #e4dccd;
+      border-radius: 8px;
+      padding: 9px 12px;
+      min-height: 56px;
+    }
+    .flow-item .num {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      color: white;
+      background: var(--teal);
+      font-weight: 900;
+      font-size: 16px;
+    }
+    .pipeline-card.sample .flow-item .num { background: var(--red); }
+    .flow-item p {
+      font-size: 18px;
+      line-height: 1.25;
+      color: #314052;
+    }
+    .flow-arrow {
+      display: grid;
+      place-items: center;
+      color: #9a8f7f;
+      font-size: 19px;
+      line-height: 1;
+      height: 10px;
+      margin: -3px 0;
+    }
+    .pipeline-summary {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      gap: 18px;
+      align-items: center;
+      margin-top: 18px;
+    }
+    .summary-box {
+      background: #fffdf7;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 16px 18px;
+      min-height: 86px;
+    }
+    .summary-box b {
+      display: block;
+      color: var(--teal);
+      font-size: 20px;
+      margin-bottom: 6px;
+    }
+    .summary-box.red b { color: var(--red); }
+    .summary-box p {
+      font-size: 19px;
+      line-height: 1.32;
+    }
+    .big-arrow {
+      color: var(--amber);
+      font-size: 42px;
+      font-weight: 900;
+    }
+
+    .sample-grid {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 8px;
+      margin-top: 18px;
+    }
+    .sample-grid img {
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      object-fit: cover;
+      border-radius: 6px;
+      border: 1px solid #e4dccd;
+    }
+
+    .code {
+      font-family: Consolas, "SFMono-Regular", monospace;
+      font-size: 20px;
+      line-height: 1.42;
+      background: #1f2630;
+      color: #eef4fa;
+      border-radius: 8px;
+      padding: 18px 20px;
+      white-space: pre-wrap;
+    }
+    .code .hl { color: #ffd166; }
+
+    .slide[data-number="9"] {
+      padding-top: 42px;
+      padding-bottom: 42px;
+    }
+    .slide[data-number="9"] h2 {
+      font-size: 38px;
+      margin-bottom: 14px;
+    }
+    .slide[data-number="9"] .grid-2 {
+      gap: 22px;
+      align-items: start;
+    }
+    .slide[data-number="9"] .formula {
+      padding: 9px 14px !important;
+      margin: 7px 0 !important;
+    }
+    .slide[data-number="9"] .small {
+      font-size: 15px;
+      line-height: 1.28;
+    }
+    .slide[data-number="9"] .code {
+      font-size: 18px;
+      line-height: 1.34;
+      padding: 16px 18px;
+    }
+
+    .footer-note {
+      position: absolute;
+      left: 68px;
+      bottom: 30px;
+      font-size: 16px;
+      color: #8b8172;
+    }
+
+    .nav-help {
+      position: fixed;
+      left: 16px;
+      bottom: 14px;
+      color: #d5d9df;
+      font-size: 13px;
+      z-index: 10;
+    }
+
+    @media print {
+      body { background: white; overflow: visible; }
+      .deck { display: block; width: auto; height: auto; }
+      .slide {
+        display: block !important;
+        position: relative;
+        width: 16in;
+        height: 9in;
+        margin: 0;
+        box-shadow: none;
+        page-break-after: always;
+      }
+      .nav-help { display: none; }
+      @page { size: 16in 9in; margin: 0; }
+    }
+  </style>
+</head>
+<body>
+  <main class="deck">
+    <section class="slide active" data-number="1">
+      <div class="sample-strip">
+        <img src="arXiv-2505.13447v1/imgs/sample_00391.png" alt="generated sample" />
+        <img src="arXiv-2505.13447v1/imgs/sample_29110.png" alt="generated sample" />
+        <img src="arXiv-2505.13447v1/imgs/sample_02420.png" alt="generated sample" />
+        <img src="arXiv-2505.13447v1/imgs/sample_04760.png" alt="generated sample" />
+        <img src="arXiv-2505.13447v1/imgs/sample_00212.png" alt="generated sample" />
+        <img src="arXiv-2505.13447v1/imgs/sample_17238.png" alt="generated sample" />
+        <img src="arXiv-2505.13447v1/imgs/sample_02983.png" alt="generated sample" />
+        <img src="arXiv-2505.13447v1/imgs/sample_45435.png" alt="generated sample" />
+        <img src="arXiv-2505.13447v1/imgs/sample_00418.png" alt="generated sample" />
+        <img src="arXiv-2505.13447v1/imgs/sample_28556.png" alt="generated sample" />
+        <img src="arXiv-2505.13447v1/imgs/sample_01007.png" alt="generated sample" />
+        <img src="arXiv-2505.13447v1/imgs/sample_00576.png" alt="generated sample" />
+      </div>
+      <div class="title-shade"></div>
+      <div class="title-content">
+        <h1>Mean Flows for One-step Generative Modeling</h1>
+        <p class="lead" style="margin-top: 24px;">从“瞬时速度”转向“平均速度”，让 flow-based 生成模型能够真正面向一步采样学习。</p>
+        <div class="tag-row">
+          <span class="tag">One-step generation</span>
+          <span class="tag">Flow Matching</span>
+          <span class="tag">Average velocity</span>
+          <span class="tag">1-NFE</span>
+        </div>
+      </div>
+      <div class="footer-note">Zhengyang Geng, Mingyang Deng, Xingjian Bai, J. Zico Kolter, Kaiming He</div>
+    </section>
+
+    <section class="slide" data-number="2">
+      <div class="eyebrow">一句话总结</div>
+      <h2>MeanFlow 的核心不是更快的求解器，而是重新定义要学习的场</h2>
+      <p class="quote">传统 Flow Matching 学的是某一时刻的瞬时速度 \(v(z_t,t)\)；MeanFlow 学的是跨时间区间 \([r,t]\) 的平均速度 \(u(z_t,r,t)\)，因此一次网络评估就能预测整段位移。</p>
+      <div class="stat-grid">
+        <div class="stat"><b>1</b><span>NFE 完成 ImageNet 256x256 采样</span></div>
+        <div class="stat"><b>3.43</b><span>MeanFlow-XL/2 在 1-NFE 下的 FID</span></div>
+        <div class="stat"><b>0</b><span>无需 teacher distillation / pretraining / curriculum</span></div>
+        <div class="stat"><b>2.20</b><span>2-NFE 结果接近多步 DiT / SiT</span></div>
+      </div>
+    </section>
+
+    <section class="slide" data-number="3">
+      <div class="eyebrow">问题背景</div>
+      <h2>为什么 one-step generation 难？</h2>
+      <div class="grid-2">
+        <div class="panel">
+          <span class="label teal">目标</span>
+          <ul class="bullets">
+            <li>从噪声分布 \(p_\text{prior}\) 变换到数据分布 \(p_\text{data}\)。</li>
+            <li>Diffusion / Flow Matching 通常要沿时间路径多步积分。</li>
+            <li>实际部署希望少步甚至一步：采样快、延迟低、吞吐高。</li>
+          </ul>
+        </div>
+        <div class="panel">
+          <span class="label red">困难</span>
+          <ul class="bullets">
+            <li>多步模型学的是局部速度，不等于一步的全局位移。</li>
+            <li>强行用一步 Euler 近似，会在弯曲轨迹上产生明显误差。</li>
+            <li>已有 consistency 类方法常依赖额外约束、curriculum 或蒸馏。</li>
+          </ul>
+        </div>
+      </div>
+      <div class="formula major">
+        \[
+        \text{one-step 需要的是：从 }z_1\text{ 到 }z_0\text{ 的整段位移，而不是某个点的切向速度。}
+        \]
+      </div>
+    </section>
+
+    <section class="slide" data-number="4">
+      <div class="eyebrow">Flow Matching 回顾</div>
+      <h2>Flow Matching 学习瞬时速度场</h2>
+      <div class="wide-grid">
+        <div>
+          <div class="formula">
+            \[
+            z_t = a_t x + b_t \epsilon,\qquad v_t = z'_t = a'_t x + b'_t \epsilon
+            \]
+          </div>
+          <div class="formula">
+            常用线性路径：
+            \[
+            z_t=(1-t)x+t\epsilon,\qquad v_t=\epsilon-x
+            \]
+          </div>
+          <p class="lead" style="font-size: 25px;">条件速度 \(v_t\) 来自某一对 \((x,\epsilon)\)，而网络最终拟合的是所有可能条件速度的期望，也就是 marginal velocity。</p>
+        </div>
+        <div class="image-frame" style="height: 520px;">
+          <img src="slides_assets/figs/flows-1.png" alt="Flow Matching velocity fields" />
+        </div>
+      </div>
+    </section>
+
+    <section class="slide" data-number="5">
+      <div class="eyebrow">关键矛盾</div>
+      <h2>瞬时速度适合多步积分，却不天然适合一步采样</h2>
+      <div class="grid-2">
+        <div class="panel">
+          <span class="label">多步采样</span>
+          <div class="formula">
+            \[
+            \frac{d z_t}{dt}=v(z_t,t),\qquad
+            z_r=z_t-\int_r^t v(z_\tau,\tau)d\tau
+            \]
+          </div>
+          <p>如果步数足够多，数值求解器可以逐段逼近积分。</p>
+        </div>
+        <div class="panel">
+          <span class="label red">一步采样</span>
+          <div class="formula">
+            \[
+            z_0\approx z_1-v(z_1,1)
+            \]
+          </div>
+          <p>这相当于用起点切线代替整条曲线。只要 marginal trajectory 是弯的，误差就会被放大。</p>
+        </div>
+      </div>
+      <p class="quote" style="margin-top: 28px;">论文的判断：one-step 模型不应该只学习局部 tangent，而应该直接学习跨区间的平均运动。</p>
+    </section>
+
+    <section class="slide" data-number="6">
+      <div class="eyebrow">MeanFlow 核心定义</div>
+      <h2>平均速度：把一整段积分压缩成一个场</h2>
+      <div class="formula major">
+        \[
+        u(z_t,r,t)\triangleq \frac{1}{t-r}\int_r^t v(z_\tau,\tau)d\tau
+        \]
+      </div>
+      <div class="grid-3" style="margin-top: 26px;">
+        <div class="panel tight">
+          <h3>\(v\)：瞬时速度</h3>
+          <p>描述某个时间点上的切向方向，适合微小步长。</p>
+        </div>
+        <div class="panel tight">
+          <h3>\(u\)：平均速度</h3>
+          <p>描述区间 \([r,t]\) 的平均位移方向，适合大步长。</p>
+        </div>
+        <div class="panel tight">
+          <h3>\((t-r)u\)：位移</h3>
+          <p>直接对应从 \(z_t\) 移动到 \(z_r\) 所需的整体变化。</p>
+        </div>
+      </div>
+      <div class="image-frame" style="height: 250px; margin-top: 24px;">
+        <img src="slides_assets/figs/meanflows-1.png" alt="Average velocity field" />
+      </div>
+    </section>
+
+    <section class="slide" data-number="7">
+      <div class="eyebrow">理论核心</div>
+      <h2>MeanFlow Identity：从定义推导训练目标</h2>
+      <div class="timeline">
+        <div class="step">
+          <div class="num">1</div>
+          <p>从平均速度定义出发：\((t-r)u=\int_r^t v\,d\tau\)。</p>
+        </div>
+        <div class="step">
+          <div class="num">2</div>
+          <p>对 \(t\) 求导，左边用乘法法则，右边用微积分基本定理。</p>
+        </div>
+        <div class="step">
+          <div class="num">3</div>
+          <p>得到 \(u+(t-r)\frac{d}{dt}u=v\)。</p>
+        </div>
+        <div class="step">
+          <div class="num">4</div>
+          <p>整理后得到网络可利用的恒等式。</p>
+        </div>
+      </div>
+      <div class="formula major">
+        \[
+        \boxed{u(z_t,r,t)=v(z_t,t)-(t-r)\frac{d}{dt}u(z_t,r,t)}
+        \]
+      </div>
+    </section>
+
+    <section class="slide" data-number="8">
+      <div class="eyebrow">JVP</div>
+      <h2>如何计算 \(\frac{d}{dt}u\)：用 Jacobian-Vector Product</h2>
+      <div class="formula major">
+        \[
+        \frac{d}{dt}u(z_t,r,t)
+        = v(z_t,t)\partial_z u+\partial_t u
+        \]
+      </div>
+      <div class="compare">
+        <div class="panel">
+          <span class="label teal">计算对象</span>
+          <p>把 \(u\) 看成关于 \((z,r,t)\) 的函数。沿着时间 \(t\) 前进时，\(z_t\) 也沿速度 \(v\) 变化，而 \(r\) 固定。</p>
+          <div class="formula">
+            \[
+            (\partial_z u,\partial_r u,\partial_t u)\cdot(v,0,1)
+            \]
+          </div>
+        </div>
+        <div class="panel">
+          <span class="label amber">实现含义</span>
+          <ul class="bullets compact">
+            <li>PyTorch: <code>torch.func.jvp</code></li>
+            <li>JAX: <code>jax.jvp</code></li>
+            <li>target 上 stop-gradient，不需要高阶反传。</li>
+            <li>论文附录报告 JVP 约带来 16% wall-clock overhead。</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="slide" data-number="9">
+      <div class="eyebrow">训练目标</div>
+      <h2>为什么可以用 conditional velocity 替代 \(v(z_t,t)\)？</h2>
+      <div class="grid-2">
+        <div>
+          <div class="formula major" style="font-size: 18px; padding: 10px 16px; margin: 4px 0 10px;">
+            \[
+            u(z_t,r,t)=v(z_t,t)-(t-r)\left[v(z_t,t)\partial_z u+\partial_t u\right]
+            \]
+          </div>
+          <div class="formula major" style="font-size: 19px;">
+            \[
+            v(z_t,t)
+            \triangleq
+            \mathbb{E}[v_t\mid z_t,t]
+            \]
+          </div>
+          <div class="formula" style="font-size: 18px;">
+            \[
+            \arg\min_f\,
+            \mathbb{E}\|f(z_t,t)-v_t\|_2^2
+            =
+            \mathbb{E}[v_t\mid z_t,t]
+            =
+            v(z_t,t)
+            \]
+            <p class="small">所以用样本级 conditional velocity \(v_t\) 做 L2 回归，在期望意义下等价于拟合 marginal velocity \(v(z_t,t)\)。</p>
+          </div>
+          <div class="formula" style="font-size: 18px;">
+            \[
+            z_t=a_t x+b_t\epsilon,\quad
+            v_t=\frac{d z_t}{dt}=a'_t x+b'_t\epsilon
+            \]
+            \[
+            a_t=1-t,\ b_t=t
+            \Rightarrow
+            v_t=(-1)x+1\epsilon=\epsilon-x
+            \]
+          </div>
+          <div class="formula major" style="font-size: 18px;">
+            \[
+            u_\text{tgt}=v_t-(t-r)(v_t\partial_z u_\theta+\partial_t u_\theta)
+            \]
+          </div>
+          <div class="formula" style="font-size: 17px;">
+            \[
+            \mathcal{L}(\theta)=\mathbb{E}\left\|u_\theta(z_t,r,t)-\text{sg}(u_\text{tgt})\right\|_2^2
+            \]
+          </div>
+        </div>
+        <pre class="code">t, r = sample_t_r()
+e = randn_like(x)
+
+z = (1 - t) * x + t * e
+v = e - x   # v_t
+
+u, dudt = <span class="hl">jvp</span>(fn, (z, r, t), (v, 0, 1))
+u_tgt = v - (t - r) * dudt
+
+loss = metric(u - stopgrad(u_tgt))</pre>
+      </div>
+    </section>
+
+    <section class="slide" data-number="10">
+      <div class="eyebrow">采样</div>
+      <h2>一步采样变得非常直接</h2>
+      <div class="formula major" style="font-size: 32px;">
+        \[
+        z_r=z_t-(t-r)u_\theta(z_t,r,t)
+        \]
+      </div>
+      <div class="formula major" style="font-size: 34px;">
+        \[
+        \boxed{z_0=z_1-u_\theta(z_1,0,1)},\qquad z_1=\epsilon\sim p_\text{prior}
+        \]
+      </div>
+      <div class="grid-3" style="margin-top: 26px;">
+        <div class="panel tight">
+          <h3>输入</h3>
+          <p>一个噪声样本 \(z_1\)</p>
+        </div>
+        <div class="panel tight">
+          <h3>网络</h3>
+          <p>一次评估 \(u_\theta(z_1,0,1)\)</p>
+        </div>
+        <div class="panel tight">
+          <h3>输出</h3>
+          <p>直接得到 \(z_0\)，也就是生成样本</p>
+        </div>
+      </div>
+      <p class="quote" style="margin-top: 28px;">这里的一步不是“粗糙地少走几步”，而是模型本身就被训练去预测整段平均运动。</p>
+    </section>
+
+    <section class="slide" data-number="11">
+      <div class="eyebrow">实践流程</div>
+      <h2>MeanFlow 的训练与采样流程</h2>
+      <div class="grid-2" style="gap: 30px; align-items: stretch;">
+        <div class="panel" style="padding: 22px;">
+          <span class="label teal">Training：学习平均速度场</span>
+          <div class="timeline" style="grid-template-columns: 1fr; gap: 10px; margin-top: 12px;">
+            <div class="step" style="min-height: 72px; padding: 12px 16px;">
+              <div class="num" style="float:left; margin: 2px 14px 0 0;">1</div>
+              <p style="font-size: 18px;">采样 \(x\sim p_\text{data}\)、\(\epsilon\sim\mathcal{N}(0,I)\)，并采样时间对 \(r\le t\)。</p>
+            </div>
+            <div class="step" style="min-height: 72px; padding: 12px 16px;">
+              <div class="num" style="float:left; margin: 2px 14px 0 0;">2</div>
+              <p style="font-size: 18px;">构造路径点：\(z_t=(1-t)x+t\epsilon\)，条件速度：\(v_t=\epsilon-x\)。</p>
+            </div>
+            <div class="step" style="min-height: 72px; padding: 12px 16px;">
+              <div class="num" style="float:left; margin: 2px 14px 0 0;">3</div>
+              <p style="font-size: 18px;">网络前向并计算 JVP：\((u_\theta,dudt)=\mathrm{jvp}(u_\theta,(z_t,r,t),(v_t,0,1))\)。</p>
+            </div>
+            <div class="step" style="min-height: 72px; padding: 12px 16px;">
+              <div class="num" style="float:left; margin: 2px 14px 0 0;">4</div>
+              <p style="font-size: 18px;">构造目标：\(u_\text{tgt}=v_t-(t-r)dudt\)，优化 \(\|u_\theta-\mathrm{sg}(u_\text{tgt})\|^2\)。</p>
+            </div>
+          </div>
+        </div>
+        <div class="panel" style="padding: 22px;">
+          <span class="label red">Sampling：一次前向预测整段位移</span>
+          <div class="timeline" style="grid-template-columns: 1fr; gap: 18px; margin-top: 18px;">
+            <div class="step" style="min-height: 95px; padding: 18px;">
+              <div class="num" style="float:left; margin: 2px 16px 0 0;">1</div>
+              <p style="font-size: 21px;">从先验采样噪声：\(\quad z_1=\epsilon\)。</p>
+            </div>
+            <div class="step" style="min-height: 95px; padding: 18px;">
+              <div class="num" style="float:left; margin: 2px 16px 0 0;">2</div>
+              <p style="font-size: 21px;">一次网络评估：\(\quad u_\theta(z_1,0,1)\)。</p>
+            </div>
+            <div class="step" style="min-height: 95px; padding: 18px;">
+              <div class="num" style="float:left; margin: 2px 16px 0 0;">3</div>
+              <p style="font-size: 21px;">直接得到样本：\(\quad z_0=z_1-u_\theta(z_1,0,1)\)。</p>
+            </div>
+          </div>
+          <div class="formula major" style="font-size: 22px; margin-top: 20px;">
+            \[
+            \text{训练学会 }u_\theta(z_t,r,t)
+            \quad\Rightarrow\quad
+            \text{采样时一次预测 }[0,1]\text{ 整段平均速度}
+            \]
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="slide" data-number="12">
+      <div class="eyebrow">Classifier-Free Guidance</div>
+      <h2>为什么 CFG 下采样仍然是 1-NFE？</h2>
+      <div class="grid-3">
+        <div class="panel tight">
+          <span class="label red">普通 CFG</span>
+          <p style="font-size: 18px;">推理时临时混合两次网络预测：</p>
+          <div class="formula" style="font-size: 17px; padding: 12px 10px;">
+            \[
+            \hat v^\text{cfg}_\theta
+            =\omega \hat v_\theta(z,t|c)
+            +(1-\omega)\hat v_\theta(z,t)
+            \]
+          </div>
+          <p style="font-size: 18px;">conditional 和 unconditional 各一次 forward，因此每步通常是 2-NFE。</p>
+        </div>
+        <div class="panel tight">
+          <span class="label teal">MeanFlow 定义真实 guided field</span>
+          <div class="formula" style="font-size: 16px; padding: 12px 10px;">
+            \[
+            v^\star(z_t,t|c)=
+            \omega v(z_t,t|c)+(1-\omega)v(z_t,t)
+            \]
+          </div>
+          <div class="formula" style="font-size: 16px; padding: 12px 10px;">
+            \[
+            u^\star(z_t,r,t|c)=
+            \frac{1}{t-r}\int_r^t v^\star(z_\tau,\tau|c)d\tau
+            \]
+          </div>
+          <p style="font-size: 18px;">网络学习的是 \(u^\star\)，不是采样时再拼出 CFG。</p>
+        </div>
+        <div class="panel tight">
+          <span class="label amber">训练 target 可写成单场形式</span>
+          <p style="font-size: 18px;">因为 \(r=t\) 时平均速度退化为瞬时速度：</p>
+          <div class="formula" style="font-size: 16px; padding: 12px 10px;">
+            \[
+            v(z_t,t)=v^\star(z_t,t)=u^\star(z_t,t,t)
+            \]
+          </div>
+          <div class="formula" style="font-size: 16px; padding: 12px 10px;">
+            \[
+            v^\star(z_t,t|c)=
+            \omega v(z_t,t|c)+(1-\omega)u^\star(z_t,t,t)
+            \]
+          </div>
+        </div>
+      </div>
+      <div class="formula major" style="font-size: 16px; margin-top: 12px;">
+        \[
+        \begin{aligned}
+        &\text{训练依据：}\quad
+        u^\star=v^\star-(t-r)\frac{d}{dt}u^\star
+        \Longrightarrow u_\theta^\star \approx u^\star,\\
+        &\text{采样依据：}\quad
+        z_r=z_t-(t-r)u^\star(z_t,r,t|c),\\
+        &\text{令 }t=1,\ r=0,\ \text{并用 }u_\theta^\star\text{ 近似 }u^\star:\quad
+        \boxed{z_0\approx z_1-u_\theta^\star(z_1,0,1|c)}.
+        \end{aligned}
+        \]
+      </div>
+      <div class="panel tight" style="margin-top: 10px; border-left: 8px solid var(--teal);">
+        <p style="font-size: 21px; line-height: 1.38;">
+          <b>为什么仍是 1-NFE：</b>
+          普通 CFG 的组合发生在采样时，需要分别评估 \(\hat v_\theta(z,t|c)\) 与 \(\hat v_\theta(z,t)\)，所以每步约为 2-NFE。
+          MeanFlow 的组合发生在训练目标场 \(v^\star\) 里，网络学到的是已经包含 guidance 效果的 \(u^\star_\theta\)。
+          因此采样只执行一次 forward：\(\epsilon=z_1 \mapsto u^\star_\theta(z_1,0,1|c)\mapsto z_0\)。
+        </p>
+      </div>
+    </section>
+
+    <section class="slide" data-number="13">
+      <div class="eyebrow">消融实验</div>
+      <h2>消融说明：平均速度是核心，正确 JVP 是关键</h2>
+      <div class="panel tight" style="margin-bottom: 16px;">
+        <span class="label teal">消融一：\(r\neq t\) 比例</span>
+        <div class="grid-2" style="gap: 18px; align-items: center;">
+          <table style="font-size: 16px;">
+            <thead>
+              <tr><th>\(r\neq t\) 比例</th><th>含义</th><th>1-NFE FID</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>0%</td><td>退化为 Flow Matching</td><td class="bad">328.91</td></tr>
+              <tr><td>25%</td><td>默认设置</td><td class="best">61.06</td></tr>
+              <tr><td>50%</td><td>更多区间样本</td><td>63.14</td></tr>
+              <tr><td>100%</td><td>全是区间样本</td><td>67.32</td></tr>
+            </tbody>
+          </table>
+          <p style="font-size: 22px; line-height: 1.45;">0% 时只学瞬时速度，1-NFE 几乎失败；引入 \(r\neq t\) 后模型开始学习区间平均速度。</p>
+        </div>
+      </div>
+      <div class="panel tight">
+        <span class="label red">消融二：JVP、时间条件和 loss</span>
+        <div class="grid-3" style="gap: 14px;">
+          <table style="font-size: 14px;">
+            <thead><tr><th>JVP tangent</th><th>FID</th></tr></thead>
+            <tbody>
+              <tr><td>\((v,0,1)\)</td><td class="best">61.06</td></tr>
+              <tr><td>\((v,0,0)\)</td><td>268.06</td></tr>
+              <tr><td>\((v,1,0)\)</td><td>329.22</td></tr>
+              <tr><td>\((v,1,1)\)</td><td>137.96</td></tr>
+            </tbody>
+          </table>
+          <table style="font-size: 14px;">
+            <thead><tr><th>pos. embed</th><th>FID</th></tr></thead>
+            <tbody>
+              <tr><td>\((t,r)\)</td><td>61.75</td></tr>
+              <tr><td>\((t,t-r)\)</td><td class="best">61.06</td></tr>
+              <tr><td>\((t,r,t-r)\)</td><td>63.98</td></tr>
+              <tr><td>\(t-r\) only</td><td>63.13</td></tr>
+            </tbody>
+          </table>
+          <table style="font-size: 14px;">
+            <thead><tr><th>adaptive \(p\)</th><th>FID</th></tr></thead>
+            <tbody>
+              <tr><td>0.0</td><td>79.75</td></tr>
+              <tr><td>0.5</td><td>63.98</td></tr>
+              <tr><td>1.0</td><td class="best">61.06</td></tr>
+              <tr><td>1.5</td><td>66.57</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p style="font-size: 19px; margin-top: 10px;">正确 JVP \((v,0,1)\) 直接对应 MeanFlow Identity；\((t,t-r)\) 则显式提供当前时间和区间长度。</p>
+      </div>
+    </section>
+
+    <section class="slide" data-number="14">
+      <div class="eyebrow">主结果</div>
+      <h2>ImageNet 256x256：1-NFE 从头训练达到 FID 3.43</h2>
+      <div class="wide-grid">
+        <table>
+          <thead>
+            <tr><th>方法</th><th>参数量</th><th>NFE</th><th>FID</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>iCT-XL/2</td><td>675M</td><td>1</td><td>34.24</td></tr>
+            <tr><td>Shortcut-XL/2</td><td>675M</td><td>1</td><td>10.60</td></tr>
+            <tr><td>MeanFlow-B/2</td><td>131M</td><td>1</td><td>6.17</td></tr>
+            <tr><td>MeanFlow-M/2</td><td>308M</td><td>1</td><td>5.01</td></tr>
+            <tr><td>MeanFlow-L/2</td><td>459M</td><td>1</td><td>3.84</td></tr>
+            <tr><td>MeanFlow-XL/2</td><td>676M</td><td>1</td><td class="best">3.43</td></tr>
+          </tbody>
+        </table>
+        <div class="image-frame" style="height: 500px;">
+          <img src="slides_assets/figs/fid_vs_models-1.png" alt="FID versus model scale" />
+        </div>
+      </div>
+    </section>
+
+    <section class="slide" data-number="15">
+      <div class="eyebrow">效率与质量</div>
+      <h2>2-NFE 质量接近 250-step diffusion/flow 基线</h2>
+      <div class="grid-2">
+        <div class="image-frame" style="height: 445px;">
+          <img src="slides_assets/figs/fid_vs_gflops-1.png" alt="FID versus GFLOPs" />
+        </div>
+        <div>
+          <table>
+            <thead>
+              <tr><th>方法</th><th>NFE</th><th>FID</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>MeanFlow-XL/2+</td><td>2</td><td class="best">2.20</td></tr>
+              <tr><td>DiT-XL/2</td><td>250x2</td><td>2.27</td></tr>
+              <tr><td>SiT-XL/2</td><td>250x2</td><td>2.06</td></tr>
+              <tr><td>SiT-XL/2 + REPA</td><td>250x2</td><td>1.42</td></tr>
+            </tbody>
+          </table>
+          <p class="quote" style="font-size: 27px; margin-top: 24px;">这篇论文最有冲击力的地方，是把 one-step / few-step 从“为了速度牺牲很多质量”，推进到“质量上已经接近多步模型”。</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="slide" data-number="16">
+      <div class="sample-strip">
+        <img src="arXiv-2602.04770v2/figures/samples/latent/class_012_house_finch.jpg" alt="generated sample" />
+        <img src="arXiv-2602.04770v2/figures/samples/latent/class_022_bald_eagle.jpg" alt="generated sample" />
+        <img src="arXiv-2602.04770v2/figures/samples/latent/class_108_sea_anemone.jpg" alt="generated sample" />
+        <img src="arXiv-2602.04770v2/figures/samples/latent/class_291_lion.jpg" alt="generated sample" />
+        <img src="arXiv-2602.04770v2/figures/samples/latent/class_323_monarch.jpg" alt="generated sample" />
+        <img src="arXiv-2602.04770v2/figures/samples/latent/class_483_castle.jpg" alt="generated sample" />
+        <img src="arXiv-2602.04770v2/figures/samples/latent/class_649_megalith.jpg" alt="generated sample" />
+        <img src="arXiv-2602.04770v2/figures/samples/latent/class_698_palace.jpg" alt="generated sample" />
+        <img src="arXiv-2602.04770v2/figures/samples/latent/class_829_streetcar.jpg" alt="generated sample" />
+        <img src="arXiv-2602.04770v2/figures/samples/latent/class_970_alp.jpg" alt="generated sample" />
+        <img src="arXiv-2602.04770v2/figures/samples/latent/class_973_coral_reef.jpg" alt="generated sample" />
+        <img src="arXiv-2602.04770v2/figures/samples/latent/class_985_daisy.jpg" alt="generated sample" />
+      </div>
+      <div class="title-shade"></div>
+      <div class="title-content">
+        <h1>Generative Modeling via Drifting</h1>
+        <p class="lead" style="margin-top: 24px;">把生成分布的演化从“推理时迭代”转移到“训练时漂移”，从而天然得到一步生成。</p>
+        <div class="tag-row">
+          <span class="tag">Drifting Models</span>
+          <span class="tag">Pushforward distribution</span>
+          <span class="tag">Training-time evolution</span>
+          <span class="tag">1-NFE</span>
+        </div>
+      </div>
+      <div class="footer-note">Mingyang Deng, He Li, Tianhong Li, Yilun Du, Kaiming He</div>
+    </section>
+
+    <section class="slide" data-number="17">
+      <div class="eyebrow">一句话总结</div>
+      <h2>Drifting Model 不是更快的采样器，而是换了分布演化发生的位置</h2>
+      <p class="quote">Diffusion / Flow 在推理时一步步移动样本；Drifting Model 在训练时一步步移动生成分布 \(q=f_\#p_\epsilon\)，推理时只需要一次网络前向。</p>
+      <div class="stat-grid">
+        <div class="stat"><b>1</b><span>NFE 完成生成，网络是单次 pushforward map</span></div>
+        <div class="stat"><b>1.54</b><span>ImageNet 256 latent-space FID</span></div>
+        <div class="stat"><b>1.61</b><span>ImageNet 256 pixel-space FID</span></div>
+        <div class="stat"><b>0</b><span>不依赖 adversarial optimization 或 teacher distillation</span></div>
+      </div>
+    </section>
+
+    <section class="slide" data-number="18">
+      <div class="eyebrow">问题定义</div>
+      <h2>生成建模可以被写成一个 pushforward 问题</h2>
+      <div class="grid-2">
+        <div class="panel">
+          <span class="label teal">目标</span>
+          <div class="formula major">
+            \[
+            \epsilon\sim p_\epsilon,\qquad x=f(\epsilon)\sim q=f_\#p_\epsilon
+            \]
+          </div>
+          <div class="formula">
+            \[
+            f_\#p_\epsilon \approx p_{\text{data}}
+            \]
+          </div>
+          <p>也就是说，生成模型要学习一个函数 \(f\)，把简单噪声分布推到复杂数据分布。</p>
+        </div>
+        <div class="panel">
+          <span class="label red">难点</span>
+          <ul class="bullets">
+            <li>这个映射不是单个样本的监督回归，而是分布到分布的匹配。</li>
+            <li>Diffusion / Flow 把复杂映射拆成推理时多次小更新。</li>
+            <li>Drifting 问：能不能利用训练本身的迭代来完成分布演化？</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="slide" data-number="19">
+      <div class="eyebrow">范式变化</div>
+      <h2>从 inference-time dynamics 到 training-time dynamics</h2>
+      <div class="wide-grid">
+        <div>
+          <div class="compare">
+            <div class="panel tight">
+              <span class="label red">Diffusion / Flow</span>
+              <p style="font-size: 20px;">推理时从噪声开始，多次调用网络：</p>
+              <div class="formula" style="font-size: 20px;">
+                \[
+                x_{k+1}=x_k+\Delta x_k
+                \]
+              </div>
+              <p style="font-size: 20px;">采样质量依赖数值积分步数。</p>
+            </div>
+            <div class="panel tight">
+              <span class="label teal">Drifting Model</span>
+              <p style="font-size: 20px;">训练时网络参数更新，生成分布随之移动：</p>
+              <div class="formula" style="font-size: 20px;">
+                \[
+                q_i=[f_i]_\#p_\epsilon
+                \]
+              </div>
+              <p style="font-size: 20px;">推理时直接 \(x=f_\theta(\epsilon)\)。</p>
+            </div>
+          </div>
+          <p class="quote" style="font-size: 25px; margin-top: 20px;">核心视角：深度网络训练本来就是迭代过程，可以让这个迭代过程承担分布演化的工作。</p>
+        </div>
+        <div class="image-frame" style="height: 475px;">
+          <img src="arXiv-2602.04770v2/figures/teaser_main.png" alt="Drifting Model teaser" />
+        </div>
+      </div>
+    </section>
+
+    <section class="slide" data-number="20">
+      <div class="eyebrow">Training-time Pushforward</div>
+      <h2>训练过程自然产生一串生成分布</h2>
+      <div class="timeline">
+        <div class="step">
+          <div class="num">1</div>
+          <p>第 \(i\) 次迭代有一个网络 \(f_i\)，它把噪声映射到样本。</p>
+        </div>
+        <div class="step">
+          <div class="num">2</div>
+          <p>这个网络对应一个 pushforward 分布：\(q_i=[f_i]_\#p_\epsilon\)。</p>
+        </div>
+        <div class="step">
+          <div class="num">3</div>
+          <p>参数更新后，同一个噪声 \(\epsilon\) 的输出发生变化。</p>
+        </div>
+        <div class="step">
+          <div class="num">4</div>
+          <p>这个变化被看成样本的 drift，并推动 \(q_i\) 走向 \(p_{\text{data}}\)。</p>
+        </div>
+      </div>
+      <div class="formula major" style="font-size: 30px;">
+        \[
+        x_i=f_i(\epsilon),\qquad
+        x_{i+1}=f_{i+1}(\epsilon)=x_i+\Delta x_i
+        \]
+      </div>
+      <p class="quote" style="font-size: 27px;">论文要设计的东西，就是一个告诉当前样本应该漂到哪里去的向量场。</p>
+    </section>
+
+    <section class="slide" data-number="21">
+      <div class="eyebrow">Drifting Field</div>
+      <h2>漂移场 \(\mathbf V_{p,q}\)：让样本在训练时移动</h2>
+      <div class="grid-2">
+        <div>
+          <div class="formula major" style="font-size: 31px;">
+            \[
+            x_{i+1}=x_i+\mathbf V_{p,q_i}(x_i)
+            \]
+          </div>
+          <p class="lead" style="font-size: 25px;">这里 \(p\) 是目标数据分布，\(q_i\) 是当前生成分布。漂移场依赖两者，因此它不是固定的速度场，而是随着训练状态变化。</p>
+        </div>
+        <div class="panel">
+          <span class="label teal">关键要求：匹配时停止</span>
+          <div class="formula">
+            \[
+            q=p \Rightarrow \mathbf V_{p,q}(x)=\mathbf 0
+            \]
+          </div>
+          <p>如果生成分布已经等于真实分布，样本就不应该继续漂移。</p>
+        </div>
+      </div>
+      <div class="formula major" style="font-size: 29px;">
+        \[
+        \mathbf V_{p,q}(x)=-\mathbf V_{q,p}(x)
+        \quad\Longrightarrow\quad
+        q=p \Rightarrow \mathbf V_{p,q}(x)=0
+        \]
+      </div>
+      <p class="caption">这就是论文最核心的 equilibrium 结构：反对称性保证匹配分布是一个零漂移状态。</p>
+    </section>
+
+    <section class="slide" data-number="22">
+      <div class="eyebrow">场的具体设计</div>
+      <h2>吸引真实样本，排斥生成样本</h2>
+      <div class="wide-grid">
+        <div>
+          <div class="formula">
+            \[
+            \mathbf V_p^+(x)=
+            \frac{1}{Z_p}\mathbb E_{y^+\sim p}
+            [k(x,y^+)(y^+-x)]
+            \]
+          </div>
+          <div class="formula">
+            \[
+            \mathbf V_q^-(x)=
+            \frac{1}{Z_q}\mathbb E_{y^-\sim q}
+            [k(x,y^-)(y^--x)]
+            \]
+          </div>
+          <div class="formula major">
+            \[
+            \mathbf V_{p,q}(x)=\mathbf V_p^+(x)-\mathbf V_q^-(x)
+            \]
+          </div>
+          <ul class="bullets compact">
+            <li>\(y^+\)：真实数据，提供 attraction。</li>
+            <li>\(y^-\)：当前生成样本，提供 repulsion。</li>
+            <li>当 \(p=q\) 时，两部分相互抵消。</li>
+          </ul>
+        </div>
+        <div class="image-frame" style="height: 510px;">
+          <img src="arXiv-2602.04770v2/figures/drift_field.png" alt="Attraction and repulsion drifting field" />
+        </div>
+      </div>
+    </section>
+
+    <section class="slide" data-number="23">
+      <div class="eyebrow">局部均值解释</div>
+      <h2>为什么 \(\mathbf V^+-\mathbf V^-\) 能表示“往真实分布漂移”</h2>
+      <div class="grid-2" style="gap: 24px;">
+        <div>
+          <div class="formula" style="font-size: 20px; padding: 15px 18px;">
+            \[
+            Z_p(x)=\mathbb E_{y^+\sim p}[k(x,y^+)]
+            \]
+            \[
+            \mu_p(x)=
+            \frac{\mathbb E_{y^+\sim p}[k(x,y^+)y^+]}{Z_p(x)}
+            \]
+          </div>
+          <div class="formula" style="font-size: 20px; padding: 15px 18px;">
+            \[
+            \mathbf V_p^+(x)
+            =
+            \frac{\mathbb E[k(x,y^+)(y^+-x)]}{Z_p(x)}
+            =
+            \mu_p(x)-x
+            \]
+          </div>
+          <div class="formula" style="font-size: 20px; padding: 15px 18px;">
+            \[
+            \mathbf V_q^-(x)=\mu_q(x)-x
+            \]
+          </div>
+          <div class="formula major" style="font-size: 23px; padding: 15px 18px;">
+            \[
+            \mathbf V_{p,q}(x)
+            =
+            (\mu_p(x)-x)-(\mu_q(x)-x)
+            =
+            \mu_p(x)-\mu_q(x)
+            \]
+          </div>
+        </div>
+        <div>
+          <div class="panel tight" style="border-left: 8px solid var(--blue); margin-bottom: 14px;">
+            <h3>\(\mu_p(x)\)：真实局部中心</h3>
+            <p style="font-size: 21px;">在真实数据里，和当前 \(x\) 更相似的样本权重更大；\(\mu_p(x)\) 是这些真实样本的加权平均。</p>
+          </div>
+          <div class="panel tight" style="border-left: 8px solid var(--amber); margin-bottom: 14px;">
+            <h3>\(\mu_q(x)\)：生成局部中心</h3>
+            <p style="font-size: 21px;">在当前生成分布里，和 \(x\) 更相似的生成样本也形成一个局部加权中心。</p>
+          </div>
+          <div class="panel tight" style="border-left: 8px solid var(--teal);">
+            <h3>漂移方向</h3>
+            <p style="font-size: 21px;">\(\mathbf V_{p,q}(x)\) 比较两个局部中心：真实局部中心在哪里，生成局部中心在哪里，样本就往二者差值方向移动。</p>
+          </div>
+          <div class="formula major" style="font-size: 22px; margin-top: 14px;">
+            \[
+            q\to p
+            \Rightarrow
+            \mu_q(x)\to\mu_p(x)
+            \Rightarrow
+            \|\mathbf V_{p,q}(x)\|\to 0
+            \]
+          </div>
+        </div>
+      </div>
+      <p class="caption">严格地说，论文保证 \(p=q\Rightarrow\mathbf V=0\)；反方向需要依赖 kernel、特征空间和足够丰富的样本约束，经验上零漂移对应 \(q\approx p\)。</p>
+    </section>
+
+    <section class="slide" data-number="24">
+      <div class="eyebrow">Kernelized Field</div>
+      <h2>漂移场的实际计算：batch 内正负样本交互</h2>
+      <div class="grid-2">
+        <div>
+          <div class="formula major">
+            \[
+            \mathbf V_{p,q}(x)=
+            \frac{1}{Z_pZ_q}
+            \mathbb E_{p,q}
+            [k(x,y^+)k(x,y^-)(y^+-y^-)]
+            \]
+          </div>
+          <div class="formula">
+            \[
+            k(x,y)=\exp\left(-\frac{\|x-y\|_2}{\tau}\right)
+            \]
+          </div>
+          <p class="lead" style="font-size: 24px;">实现上用 pairwise distance 和 softmax 近似 normalized kernel，正样本来自数据，负样本主要来自当前 generator。</p>
+        </div>
+        <pre class="code" style="font-size: 17px;">e = randn([N, C])
+x = f(e)              # generated samples
+y_neg = x             # negatives from q
+
+dist_pos = cdist(x, y_pos)
+dist_neg = cdist(x, y_neg)
+
+logit = -dist / T
+A = softmax(logit)
+
+V = weighted_mean(y_pos)
+  - weighted_mean(y_neg)</pre>
+      </div>
+      <p class="caption">论文实际还使用了 row/column 两个方向的 softmax normalization，并在附录中报告二者一起使用效果最好。</p>
+    </section>
+
+    <section class="slide" data-number="25">
+      <div class="eyebrow">训练目标</div>
+      <h2>把漂移后的样本当作 frozen target</h2>
+      <div class="formula major" style="font-size: 25px;">
+        \[
+        \mathcal L=
+        \mathbb E_{\epsilon}
+        \left[
+        \left\|
+        f_\theta(\epsilon)
+        -
+        \texttt{stopgrad}
+        \left(
+        f_\theta(\epsilon)+
+        \mathbf V_{p,q_\theta}(f_\theta(\epsilon))
+        \right)
+        \right\|^2
+        \right]
+        \]
+      </div>
+      <div class="grid-3" style="margin-top: 24px;">
+        <div class="panel tight">
+          <h3>Prediction</h3>
+          <p>当前网络输出 \(x=f_\theta(\epsilon)\)。</p>
+        </div>
+        <div class="panel tight">
+          <h3>Target</h3>
+          <p>漂移后的 \(x+\mathbf V(x)\)，但对 target 停止梯度。</p>
+        </div>
+        <div class="panel tight">
+          <h3>Effect</h3>
+          <p>训练让网络下一次更接近漂移方向。</p>
+        </div>
+      </div>
+      <p class="quote" style="font-size: 26px; margin-top: 26px;">loss 的数值等价于 \(\mathbb E\|\mathbf V(x)\|^2\)，但优化时不直接对分布 \(q_\theta\) 反传。</p>
+    </section>
+
+    <section class="slide" data-number="26">
+      <div class="eyebrow">流程总览</div>
+      <h2>训练时迭代漂移，采样时一次 pushforward</h2>
+      <div class="pipeline">
+        <div class="pipeline-card train">
+          <span class="label teal">Training：估计漂移场并更新 generator</span>
+          <div class="pipeline-list">
+            <div class="flow-item"><div class="num">1</div><p>采样噪声：\(\epsilon\sim p_\epsilon\)</p></div>
+            <div class="flow-arrow">↓</div>
+            <div class="flow-item"><div class="num">2</div><p>生成当前样本：\(x=f_\theta(\epsilon)\)，得到当前 \(q_\theta\)</p></div>
+            <div class="flow-arrow">↓</div>
+            <div class="flow-item"><div class="num">3</div><p>采样真实正样本：\(y^+\sim p_{\text{data}}\)</p></div>
+            <div class="flow-arrow">↓</div>
+            <div class="flow-item"><div class="num">4</div><p>准备负样本：\(y^-\sim q_\theta\)，通常复用 generated batch</p></div>
+            <div class="flow-arrow">↓</div>
+            <div class="flow-item"><div class="num">5</div><p>计算漂移场：\(\mathbf V_{p,q_\theta}(x)=\mathbf V_p^+(x)-\mathbf V_q^-(x)\)</p></div>
+            <div class="flow-arrow">↓</div>
+            <div class="flow-item"><div class="num">6</div><p>构造 frozen target：\(\texttt{sg}(x+\mathbf V_{p,q_\theta}(x))\)</p></div>
+            <div class="flow-arrow">↓</div>
+            <div class="flow-item"><div class="num">7</div><p>优化 MSE，让 \(f_\theta(\epsilon)\) 追向漂移后的目标</p></div>
+          </div>
+        </div>
+        <div class="pipeline-card sample">
+          <span class="label red">Sampling：不再计算漂移场</span>
+          <div class="pipeline-list" style="gap: 16px; margin-top: 24px;">
+            <div class="flow-item" style="min-height: 82px;"><div class="num">1</div><p>采样一个噪声：\(\epsilon\sim p_\epsilon\)</p></div>
+            <div class="flow-arrow" style="height: 18px;">↓</div>
+            <div class="flow-item" style="min-height: 82px;"><div class="num">2</div><p>一次网络前向：\(x=f_\theta(\epsilon)\)</p></div>
+            <div class="flow-arrow" style="height: 18px;">↓</div>
+            <div class="flow-item" style="min-height: 82px;"><div class="num">3</div><p>latent model 解码成图像；pixel model 直接输出图像</p></div>
+          </div>
+          <div class="formula major" style="font-size: 22px; margin-top: 24px;">
+            \[
+            \boxed{x=f_\theta(\epsilon)}
+            \]
+          </div>
+          <p class="caption">推理阶段不需要正负样本、feature encoder、drifting field 或多步 solver。</p>
+        </div>
+      </div>
+      <div class="pipeline-summary">
+        <div class="summary-box">
+          <b>Training</b>
+          <p>网络通过多次参数更新，让 \(q_\theta=f_{\theta\#}p_\epsilon\) 逐渐漂向 \(p_{\text{data}}\)。</p>
+        </div>
+        <div class="big-arrow">→</div>
+        <div class="summary-box red">
+          <b>Inference</b>
+          <p>训练好的 \(f_\theta\) 已经是一步映射，直接从噪声生成样本。</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="slide" data-number="27">
+      <div class="eyebrow">Feature-space Drifting</div>
+      <h2>高维图像里，漂移最好发生在语义特征空间</h2>
+      <div class="wide-grid">
+        <div>
+          <div class="formula major" style="font-size: 24px;">
+            \[
+            \mathbb E\left[
+            \left\|
+            \phi(x)-
+            \texttt{sg}(\phi(x)+\mathbf V(\phi(x)))
+            \right\|^2
+            \right]
+            \]
+          </div>
+          <ul class="bullets">
+            <li>\(\phi\) 是预训练 image encoder，例如 MoCo、SimCLR、latent-MAE。</li>
+            <li>漂移场在 \(\phi(x)\)、\(\phi(y^+)\)、\(\phi(y^-)\) 上计算。</li>
+            <li>训练时使用 feature extractor；推理时不需要。</li>
+            <li>多尺度、多位置特征分别计算 loss，再求和。</li>
+          </ul>
+        </div>
+        <div class="panel">
+          <span class="label red">为什么重要</span>
+          <p style="font-size: 23px;">Drifting field 依赖 kernel similarity。如果 raw pixel 或普通 latent 中距离不能反映语义相似性，漂移方向就会很弱或很噪。</p>
+          <div class="formula" style="font-size: 21px;">
+            \[
+            \text{good feature space}
+            \Rightarrow
+            \text{meaningful nearest samples}
+            \Rightarrow
+            \text{useful drift}
+            \]
+          </div>
+          <p style="font-size: 21px;">作者明确报告：在 ImageNet 上没有 feature encoder 时没有成功得到好结果。</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="slide" data-number="28">
+      <div class="eyebrow">ImageNet 实现</div>
+      <h2>最终系统：DiT-like generator + feature-space drifting loss</h2>
+      <div class="grid-2">
+        <div class="panel">
+          <span class="label teal">Latent-space setting</span>
+          <ul class="bullets compact">
+            <li>使用 SD-VAE tokenizer。</li>
+            <li>生成空间：\(32\times32\times4\)。</li>
+            <li>生成器：DiT-B/2 或 DiT-L/2。</li>
+            <li>feature encoder：latent-MAE / ResNet-style MAE。</li>
+            <li>最佳 latent L/2：训练 1280 epochs。</li>
+          </ul>
+        </div>
+        <div class="panel">
+          <span class="label amber">Pixel-space setting</span>
+          <ul class="bullets compact">
+            <li>直接输出 \(256\times256\times3\) 图像。</li>
+            <li>生成器：DiT-B/16 或 DiT-L/16。</li>
+            <li>feature encoder：pixel-MAE + ConvNeXt-V2。</li>
+            <li>最佳 pixel L/16：训练 640 epochs。</li>
+          </ul>
+        </div>
+      </div>
+      <div class="grid-3" style="margin-top: 22px;">
+        <div class="panel tight"><h3>Batching</h3><p>每个 class 独立抽 positive / negative，effective batch 可到 8192。</p></div>
+        <div class="panel tight"><h3>Temperatures</h3><p>使用 \(\tau\in\{0.02,0.05,0.2\}\)，多个漂移项求和。</p></div>
+        <div class="panel tight"><h3>Queue</h3><p>用 sample queue 缓存真实样本，类似 MoCo 的队列设计。</p></div>
+      </div>
+    </section>
+
+    <section class="slide" data-number="29">
+      <div class="eyebrow">Classifier-Free Guidance</div>
+      <h2>CFG 被放到训练时，所以推理仍然是 1-NFE</h2>
+      <div class="grid-2" style="gap: 22px;">
+        <div>
+          <div class="formula major" style="font-size: 19px; padding: 14px 18px;">
+            <p style="font-size: 19px; margin-bottom: 8px; color: var(--muted);">1. 对类别 \(c\)，把额外真实无条件样本混入负样本分布：</p>
+            \[
+            \tilde q(\cdot|c)=
+            (1-\gamma)q_\theta(\cdot|c)
+            +\gamma p_{\text{data}}(\cdot|\varnothing)
+            \]
+          </div>
+          <div class="formula" style="font-size: 19px; padding: 14px 18px;">
+            <p style="font-size: 19px; margin-bottom: 8px; color: var(--muted);">2. equilibrium 要求有效负样本分布匹配条件真实分布：</p>
+            \[
+            \tilde q(\cdot|c)=p_{\text{data}}(\cdot|c)
+            \]
+            \[
+            (1-\gamma)q_\theta(\cdot|c)+
+            \gamma p_{\text{data}}(\cdot|\varnothing)
+            =
+            p_{\text{data}}(\cdot|c)
+            \]
+          </div>
+          <div class="formula major" style="font-size: 19px; padding: 14px 18px;">
+            <p style="font-size: 19px; margin-bottom: 8px; color: var(--muted);">3. 解出 generator 需要逼近的 guided distribution：</p>
+            \[
+            q_\theta(\cdot|c)=
+            \frac{1}{1-\gamma}p_{\text{data}}(\cdot|c)
+            -
+            \frac{\gamma}{1-\gamma}p_{\text{data}}(\cdot|\varnothing)
+            \]
+            \[
+            \alpha=\frac{1}{1-\gamma}
+            \Rightarrow
+            q_\theta(\cdot|c)=
+            \alpha p_{\text{data}}(\cdot|c)
+            -(\alpha-1)p_{\text{data}}(\cdot|\varnothing)
+            \]
+          </div>
+        </div>
+        <div class="panel">
+          <span class="label teal">训练含义</span>
+          <ul class="bullets compact">
+            <li>训练时加入 unconditional real samples 作为额外负样本。</li>
+            <li>负样本混合比例 \(\gamma\) 等价于 CFG 强度 \(\alpha=\frac{1}{1-\gamma}\)。</li>
+            <li>把 \(\alpha\) 作为条件输入到 generator：\(f_\theta(\epsilon,c,\alpha)\)。</li>
+          </ul>
+          <div class="formula major" style="font-size: 21px; margin-top: 18px;">
+            \[
+            f_\theta:\;(\epsilon,c,\alpha)\mapsto x
+            \]
+          </div>
+          <span class="label red" style="margin-top: 10px;">推理含义</span>
+          <ul class="bullets compact">
+            <li>给定类别 \(c\) 和 \(\alpha\)。</li>
+            <li>采样一次噪声 \(\epsilon\)。</li>
+            <li>一次前向得到 \(x=f_\theta(\epsilon,c,\alpha)\)。</li>
+            <li>不需要 conditional / unconditional 双分支前向。</li>
+          </ul>
+          <div class="formula major" style="font-size: 24px; margin-top: 16px;">
+            \[
+            \boxed{x=f_\theta(\epsilon,c,\alpha)}
+            \]
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="slide" data-number="30">
+      <div class="eyebrow">Toy Experiments</div>
+      <h2>二维实验展示：生成分布在训练时漂向目标分布</h2>
+      <div class="grid-2" style="gap: 22px;">
+        <div class="image-frame" style="height: 345px;">
+          <img src="arXiv-2602.04770v2/figures/dynamics_comparison.png" alt="Drifting dynamics comparison" />
+        </div>
+        <div>
+          <div class="image-frame" style="height: 168px;">
+            <img src="arXiv-2602.04770v2/figures/toy_checkerboard_progression.png" alt="Checkerboard progression" />
+          </div>
+          <div class="image-frame" style="height: 168px; margin-top: 9px;">
+            <img src="arXiv-2602.04770v2/figures/toy_swiss_progression.png" alt="Swiss roll progression" />
+          </div>
+        </div>
+      </div>
+      <div class="panel tight" style="position: absolute; left: 68px; right: 68px; bottom: 70px; border-left: 8px solid var(--teal);">
+        <p style="font-size: 22px; line-height: 1.36;">即使初始化时 \(q\) 塌缩到单个模式，其他数据模式仍会产生吸引力，让样本继续漂移并覆盖目标分布；训练损失 \(\|\mathbf V\|^2\) 下降时，分布也逐渐接近目标。</p>
+      </div>
+    </section>
+
+    <section class="slide" data-number="31">
+      <div class="eyebrow">关键消融</div>
+      <h2>反对称性不是形式要求，而是方法能成立的核心</h2>
+      <div class="grid-2">
+        <table>
+          <thead>
+            <tr><th>case</th><th>drifting field</th><th>FID</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>anti-symmetry</td><td>\(\mathbf V^+-\mathbf V^-\)</td><td class="best">8.46</td></tr>
+            <tr><td>1.5x attraction</td><td>\(1.5\mathbf V^+-\mathbf V^-\)</td><td>41.05</td></tr>
+            <tr><td>1.5x repulsion</td><td>\(\mathbf V^+-1.5\mathbf V^-\)</td><td>46.28</td></tr>
+            <tr><td>2.0x attraction</td><td>\(2\mathbf V^+-\mathbf V^-\)</td><td>86.16</td></tr>
+            <tr><td>2.0x repulsion</td><td>\(\mathbf V^+-2\mathbf V^-\)</td><td>112.84</td></tr>
+            <tr><td>attraction-only</td><td>\(\mathbf V^+\)</td><td class="bad">177.14</td></tr>
+          </tbody>
+        </table>
+        <div class="panel">
+          <span class="label red">解释</span>
+          <p style="font-size: 24px;">如果吸引和排斥的结构被破坏，那么即使 \(p=q\)，样本也不一定停止漂移。</p>
+          <div class="formula" style="font-size: 22px;">
+            \[
+            p=q
+            \not\Rightarrow
+            \mathbf V=0
+            \]
+          </div>
+          <p style="font-size: 24px;">实验中 FID 会灾难性变差，说明 equilibrium 结构确实支撑了训练稳定性。</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="slide" data-number="32">
+      <div class="eyebrow">工程消融</div>
+      <h2>样本数量和特征空间决定漂移方向的质量</h2>
+      <div class="grid-2">
+        <div class="panel tight">
+          <span class="label teal">Positive / Negative samples</span>
+          <table style="font-size: 15px; margin-top: 10px;">
+            <thead><tr><th>setting</th><th>change</th><th>FID</th></tr></thead>
+            <tbody>
+              <tr><td>positive</td><td>\(N_{\text{pos}}=1\)</td><td>20.43</td></tr>
+              <tr><td>positive</td><td>\(N_{\text{pos}}=64\)</td><td class="best">8.46</td></tr>
+              <tr><td>negative</td><td>\(N_{\text{neg}}=8\)</td><td>11.82</td></tr>
+              <tr><td>negative</td><td>\(N_{\text{neg}}=64\)</td><td class="best">8.46</td></tr>
+            </tbody>
+          </table>
+          <p style="font-size: 20px; margin-top: 14px;">更多正负样本让 \(\mathbf V\) 的 Monte Carlo 估计更可靠。</p>
+        </div>
+        <div class="panel tight">
+          <span class="label amber">Feature encoder</span>
+          <table style="font-size: 15px; margin-top: 10px;">
+            <thead><tr><th>feature encoder</th><th>FID</th></tr></thead>
+            <tbody>
+              <tr><td>SimCLR ResNet</td><td>11.05</td></tr>
+              <tr><td>MoCo-v2 ResNet</td><td>8.41</td></tr>
+              <tr><td>latent-MAE width 256</td><td>8.46</td></tr>
+              <tr><td>latent-MAE width 640</td><td>6.30</td></tr>
+              <tr><td>latent-MAE 1280 ep + cls ft</td><td class="best">3.36</td></tr>
+            </tbody>
+          </table>
+          <p style="font-size: 20px; margin-top: 14px;">更好的语义特征会显著改善 kernel similarity 和漂移信号。</p>
+        </div>
+      </div>
+      <p class="caption">这些消融也暴露了方法的现实依赖：当前高质量图像生成并不是只靠一个漂亮公式，还依赖强特征空间和充足 batch 交互。</p>
+    </section>
+
+    <section class="slide" data-number="33">
+      <div class="eyebrow">主结果</div>
+      <h2>ImageNet 256x256：一步生成达到强结果</h2>
+      <div class="grid-2">
+        <div class="panel tight">
+          <span class="label teal">Latent-space generation</span>
+          <table style="font-size: 15px; margin-top: 10px;">
+            <thead><tr><th>method</th><th>NFE</th><th>FID</th><th>IS</th></tr></thead>
+            <tbody>
+              <tr><td>MeanFlow-XL/2</td><td>1</td><td>3.43</td><td>--</td></tr>
+              <tr><td>AdvFlow-XL/2</td><td>1</td><td>2.38</td><td>284.2</td></tr>
+              <tr><td>iMeanFlow-XL/2</td><td>1</td><td>1.72</td><td>282.0</td></tr>
+              <tr><td>Drifting B/2</td><td>1</td><td>1.75</td><td>263.2</td></tr>
+              <tr><td>Drifting L/2</td><td>1</td><td class="best">1.54</td><td>258.9</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="panel tight">
+          <span class="label red">Pixel-space generation</span>
+          <table style="font-size: 15px; margin-top: 10px;">
+            <thead><tr><th>method</th><th>NFE</th><th>FID</th><th>IS</th></tr></thead>
+            <tbody>
+              <tr><td>BigGAN</td><td>1</td><td>6.95</td><td>152.8</td></tr>
+              <tr><td>GigaGAN</td><td>1</td><td>3.45</td><td>225.5</td></tr>
+              <tr><td>StyleGAN-XL</td><td>1</td><td>2.30</td><td>265.1</td></tr>
+              <tr><td>Drifting B/16</td><td>1</td><td>1.76</td><td>299.7</td></tr>
+              <tr><td>Drifting L/16</td><td>1</td><td class="best">1.61</td><td>307.5</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <p class="quote" style="font-size: 25px; margin-top: 22px;">最有说服力的是：它不仅在 latent space 做到强一步生成，还能在没有 VAE decoder 的 pixel space 中保持竞争力。</p>
+    </section>
+
+  </main>
+
+  <div class="nav-help">← / → 翻页，Home / End 跳转；浏览器打印可导出 PDF</div>
+
+  <script>
+    const slides = Array.from(document.querySelectorAll(".slide"));
+    let index = 0;
+
+    function showSlide(nextIndex) {
+      index = Math.max(0, Math.min(slides.length - 1, nextIndex));
+      slides.forEach((slide, i) => slide.classList.toggle("active", i === index));
+      history.replaceState(null, "", `#${index + 1}`);
+    }
+
+    function fromHash() {
+      const n = Number(location.hash.replace("#", ""));
+      if (Number.isFinite(n) && n >= 1 && n <= slides.length) showSlide(n - 1);
+    }
+
+    window.addEventListener("keydown", (event) => {
+      if (event.key === "ArrowRight" || event.key === "PageDown" || event.key === " ") showSlide(index + 1);
+      if (event.key === "ArrowLeft" || event.key === "PageUp") showSlide(index - 1);
+      if (event.key === "Home") showSlide(0);
+      if (event.key === "End") showSlide(slides.length - 1);
+    });
+    window.addEventListener("hashchange", fromHash);
+    fromHash();
+  </script>
+</body>
+</html>
