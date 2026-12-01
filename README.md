@@ -7,7 +7,7 @@
 如果仓库已经开启 GitHub Pages，可以直接访问：
 
 ```text
-https://huhu3126137582-design.github.io/MeanFlow-Drifting-Model/slides.html
+https://orbit-nomad.github.io/MeanFlow-Drifting-Model/slides.html
 ```
 
 如果这个链接暂时打不开，通常是因为 GitHub Pages 还没有开启，或者刚开启后还在部署。仓库维护者可以在仓库页面进入：
@@ -41,7 +41,7 @@ Folder: / root
 ### 方法二：使用 Git 克隆
 
 ```bash
-git clone https://github.com/huhu3126137582-design/MeanFlow-Drifting-Model.git
+git clone https://github.com/orbit-nomad/MeanFlow-Drifting-Model.git
 cd MeanFlow-Drifting-Model
 ```
 
